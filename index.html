@@ -1,1 +1,199 @@
 
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>BioLab - Telegram Collector</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: { tgDark: '#17212b', tgSurface: '#242f3d', tgBlue: '#64b5ef', bioGreen: '#10b981', bioPurple: '#8b5cf6', bioGold: '#f59e0b' }
+        }
+      }
+    }
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 4px; }
+    .pulse-glow { animation: pulseGlow 2s infinite ease-in-out; }
+    @keyframes pulseGlow { 0%, 100% { box-shadow: 0 0 15px rgba(16, 185, 129, 0.3); } 50% { box-shadow: 0 0 30px rgba(16, 185, 129, 0.7); } }
+  </style>
+</head>
+<body class="bg-tgDark text-gray-100 font-sans select-none pb-20 overflow-x-hidden min-h-screen">
+  <header class="sticky top-0 z-30 bg-tgSurface/90 backdrop-blur-md border-b border-gray-700/50 px-4 py-3 shadow-lg">
+    <div class="max-w-md mx-auto flex items-center justify-between">
+      <div class="flex items-center space-x-2">
+        <div class="w-10 h-10 rounded-full bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center font-bold text-lg border border-emerald-400/30">🧪</div>
+        <div>
+          <div class="text-xs text-gray-400 font-medium">Лаборант #842</div>
+          <div class="text-xs font-bold text-emerald-400 flex items-center space-x-1"><span id="player-level-badge">Ур. 1 Доцент</span></div>
+        </div>
+      </div>
+      <div class="flex items-center space-x-3">
+        <div class="bg-tgDark/80 px-2.5 py-1 rounded-xl border border-emerald-500/30 flex items-center space-x-1.5"><span class="text-emerald-400 text-sm">🧪</span><span id="biomatter-count" class="font-bold text-xs sm:text-sm text-emerald-300">0</span></div>
+        <div class="bg-tgDark/80 px-2.5 py-1 rounded-xl border border-cyan-500/30 flex items-center space-x-1.5"><span class="text-cyan-400 text-sm">💎</span><span id="gems-count" class="font-bold text-xs sm:text-sm text-cyan-300">50</span></div>
+      </div>
+    </div>
+    <div class="max-w-md mx-auto mt-2 pt-2 border-t border-gray-700/30 flex justify-between items-center text-xs text-gray-400">
+      <span>Прибыль в сек: <strong id="cps-display" class="text-emerald-400">+0 🧪</strong></span>
+      <span>Карточек: <strong id="cards-stat" class="text-purple-400">0 / 8</strong></span>
+    </div>
+  </header>
+
+  <main class="max-w-md mx-auto p-4 space-y-4">
+    <section id="tab-lab" class="tab-content space-y-4">
+      <div class="bg-gradient-to-b from-tgSurface to-tgDark p-5 rounded-3xl border border-emerald-500/20 shadow-xl text-center relative overflow-hidden pulse-glow">
+        <div class="text-xs uppercase tracking-wider text-emerald-400 font-semibold mb-1">Био-Реактор №1</div>
+        <p class="text-gray-400 text-xs mb-4">Нажимайте для синтеза био-материала</p>
+        <div class="relative inline-block my-2">
+          <button id="tap-btn" class="w-36 h-36 rounded-full bg-gradient-to-tr from-emerald-600 via-teal-500 to-cyan-400 p-1 shadow-2xl active:scale-95 transition-transform duration-75 focus:outline-none group">
+            <div class="w-full h-full rounded-full bg-tgDark/90 flex flex-col items-center justify-center border border-emerald-300/40">
+              <span class="text-5xl">🧬</span>
+              <span class="text-xs font-bold text-emerald-400 mt-1" id="tap-power-text">+1 🧪</span>
+            </div>
+          </button>
+        </div>
+      </div>
+      <div class="bg-tgSurface p-4 rounded-2xl border border-gray-700/50 shadow-md">
+        <h3 class="font-bold text-sm text-gray-200 mb-3">⚙️ Оборудование лаборатории</h3>
+        <div id="equipment-list" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <section id="tab-cards" class="tab-content hidden space-y-4">
+      <div class="bg-tgSurface p-4 rounded-2xl border border-gray-700/50">
+        <h3 class="font-bold text-sm text-gray-200 mb-3">🎴 Ваша коллекция карточек</h3>
+        <div id="cards-grid" class="grid grid-cols-2 gap-3"></div>
+      </div>
+    </section>
+
+    <section id="tab-gacha" class="tab-content hidden space-y-4">
+      <div class="bg-gradient-to-r from-purple-900/60 to-indigo-900/60 p-5 rounded-3xl border border-purple-500/30 text-center">
+        <div class="text-xs uppercase tracking-wider text-purple-300 font-bold mb-1">🧬 Генетический Инкубатор</div>
+        <div id="gacha-box" class="w-32 h-32 mx-auto my-4 bg-purple-950/80 rounded-2xl border-2 border-purple-400/50 flex items-center justify-center text-6xl shadow-2xl">📦</div>
+        <div class="grid grid-cols-2 gap-3 mt-4">
+          <button id="summon-single-btn" class="bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold py-3 px-2 rounded-2xl text-xs">Синтез x1 (🧪 500)</button>
+          <button id="summon-gem-btn" class="bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-bold py-3 px-2 rounded-2xl text-xs">Супер Синтез (💎 20)</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="fixed bottom-0 inset-x-0 z-40 bg-tgSurface/95 border-t border-gray-700/50 px-2 py-2">
+    <div class="max-w-md mx-auto flex justify-around items-center">
+      <button onclick="switchTab('lab')" class="nav-btn flex flex-col items-center text-emerald-400"><i class="fa-solid font-bold text-lg fa-flask"></i><span class="text-[10px]">Лаборатория</span></button>
+      <button onclick="switchTab('cards')" class="nav-btn flex flex-col items-center text-gray-400"><i class="fa-solid text-lg fa-clone"></i><span class="text-[10px]">Карточки</span></button>
+      <button onclick="switchTab('gacha')" class="nav-btn flex flex-col items-center text-gray-400"><i class="fa-solid text-lg fa-dna"></i><span class="text-[10px]">Инкубатор</span></button>
+    </div>
+  </nav>
+
+  <script>
+    let defaultState = {
+      biomatter: 100, gems: 50, tapPower: 1, cps: 0,
+      equipment: [
+        { id: 'eq1', name: 'Авто-Пипетка', cost: 15, cps: 0.5, count: 0, icon: '🧪' },
+        { id: 'eq2', name: 'Магнитная Мешалка', cost: 100, cps: 4, count: 0, icon: '🌀' },
+        { id: 'eq3', name: 'Центрифуга Ультра-X', cost: 1100, cps: 32, count: 0, icon: '⚡' }
+      ],
+      cardsDB: [
+        { id: 'c1', name: 'Тихоходка', rarity: 'common', bonusVal: 0.05, icon: '🦠', desc: '+5% к пассивному доходу', owned: 1 },
+        { id: 'c2', name: 'Светящаяся Медуза', rarity: 'common', bonusVal: 1, icon: '🪼', desc: '+1 к клику', owned: 1 },
+        { id: 'c3', name: 'Мутант Химера', rarity: 'rare', bonusVal: 0.15, icon: '🦎', desc: '+15% к доходу', owned: 0 },
+        { id: 'c4', name: 'Левиафан ДНК', rarity: 'legendary', bonusVal: 1.0, icon: '🐉', desc: '+100% к доходу', owned: 0 }
+      ]
+    };
+
+    let state = loadSave();
+
+    function loadSave() {
+      const saved = localStorage.getItem('biolab_save');
+      if (saved) {
+        try { return JSON.parse(saved); } catch(e) {}
+      }
+      return defaultState;
+    }
+
+    function saveGame() {
+      localStorage.setItem('biolab_save', JSON.stringify(state));
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      renderEquipment(); renderCards(); recalcStats(); updateUI();
+      
+      setInterval(() => { 
+        state.biomatter += state.cps / 10; 
+        updateUI(); 
+      }, 100);
+
+      setInterval(saveGame, 2000);
+
+      document.getElementById('tap-btn').addEventListener('click', () => { 
+        state.biomatter += state.tapPower; 
+        updateUI(); 
+        saveGame();
+      });
+      
+      document.getElementById('summon-single-btn').addEventListener('click', () => doGacha('biomatter', 500));
+      document.getElementById('summon-gem-btn').addEventListener('click', () => doGacha('gems', 20));
+    });
+
+    function recalcStats() {
+      let baseCps = 0; state.equipment.forEach(i => baseCps += i.count * i.cps);
+      let mult = 1.0; state.cardsDB.forEach(c => { if(c.owned) mult += c.bonusVal; });
+      state.cps = baseCps * mult;
+    }
+
+    function buyEquipment(id) {
+      let item = state.equipment.find(e => e.id === id);
+      if (state.biomatter >= item.cost) {
+        state.biomatter -= item.cost; item.count++; item.cost = Math.floor(item.cost * 1.15);
+        recalcStats(); renderEquipment(); saveGame();
+      }
+    }
+
+    function doGacha(type, cost) {
+      if (state[type] < cost) return;
+      state[type] -= cost;
+      let pool = state.cardsDB;
+      let card = pool[Math.floor(Math.random() * pool.length)];
+      card.owned = 1; recalcStats(); renderCards(); saveGame(); alert(`Вы получили: ${card.name}!`);
+    }
+
+    function updateUI() {
+      document.getElementById('biomatter-count').innerText = Math.floor(state.biomatter);
+      document.getElementById('gems-count').innerText = state.gems;
+      document.getElementById('cps-display').innerText = `+${state.cps.toFixed(1)} 🧪`;
+    }
+
+    function renderEquipment() {
+      document.getElementById('equipment-list').innerHTML = state.equipment.map(i => `
+        <div class="bg-tgDark p-3 rounded-xl flex items-center justify-between border border-gray-700">
+          <div><div class="font-bold text-xs">${i.name} x${i.count}</div><div class="text-[10px] text-gray-400">+${i.cps}/сек</div></div>
+          <button onclick="buyEquipment('${i.id}')" class="bg-emerald-600 text-white p-2 rounded-xl text-xs">🧪 ${i.cost}</button>
+        </div>
+      `).join('');
+    }
+
+    function renderCards() {
+      document.getElementById('cards-grid').innerHTML = state.cardsDB.map(c => `
+        <div class="bg-tgDark p-3 rounded-2xl border text-center ${c.owned ? 'border-emerald-500' : 'border-gray-800 opacity-40'}">
+          <div class="text-4xl my-1">${c.icon}</div>
+          <div class="text-xs font-bold">${c.name}</div>
+          <div class="text-[10px] text-gray-400 mt-1">${c.desc}</div>
+        </div>
+      `).join('');
+    }
+
+    function switchTab(id) {
+      document.querySelectorAll('.tab-content').forEach(e => e.classList.add('hidden'));
+      document.getElementById(`tab-${id}`).classList.remove('hidden');
+    }
+  </script>
+</body>
+</html>
